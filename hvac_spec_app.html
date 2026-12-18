@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>HVAC 시방서 자동생성 시스템</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="spec_en.js"></script>
 <style>
   :root {
     --blue-dark: #1a2b4a;
@@ -491,6 +492,15 @@
     font-family: 'Malgun Gothic', sans-serif;
   }
 
+  .spec-content table.spec-tbl { border-collapse: collapse; margin: 6px 0 10px; font-size: 12px; white-space: normal; }
+  .spec-content table.spec-tbl td { border: 1px solid #c9d3e3; padding: 3px 8px; vertical-align: top; line-height: 1.5; }
+  .spec-content table.spec-tbl tr:first-child td { background: #eef3fb; font-weight: 700; }
+  .spec-content .spec-tbl-title { font-weight: 700; }
+  .opt-row { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-sub); margin-top: 2px; }
+  .opt-row select { font-size: 11.5px; padding: 3px 4px; border: 1px solid var(--line); border-radius: 4px; }
+  .import-status { font-size: 10.5px; color: #2e7d52; margin-top: 2px; line-height: 1.45; white-space: pre-wrap; }
+  .import-status.warn { color: #b5651d; }
+
   /* LOADING */
   .loading-overlay {
     display: none;
@@ -568,6 +578,21 @@
         <input type="text" id="projName" placeholder="프로젝트명 (예: ○○빌딩 신축공사)">
         <input type="text" id="projLocation" placeholder="현장 위치 (예: 서울시 강남구)">
         <input type="text" id="projClient" placeholder="발주자 (예: ○○주식회사)">
+        <input type="text" id="projNameEn" placeholder="영문 공사명 (영문판 표지, 비우면 프로젝트명)">
+        <input type="text" id="projAuthor" placeholder="작성사 (예: 건화엔지니어링)">
+        <input type="date" id="projDate">
+        <div class="opt-row">문서 언어
+          <select id="docLang" onchange="onLangChange()">
+            <option value="ko">한국어</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+        <label class="opt-row"><input type="checkbox" id="optOverseas"> 해외 현장 (국내 법령 → 현지 관계법령 문구)</label>
+        <div class="opt-row">
+          <button type="button" onclick="document.getElementById('fileImport').click()" style="font-size:11px;padding:4px 10px;border:1px solid var(--line);border-radius:4px;background:white;cursor:pointer;">📥 hvac-calc 저장 JSON 가져오기</button>
+          <input type="file" id="fileImport" accept=".json,application/json" style="display:none" onchange="importHvacCalc(event)">
+        </div>
+        <div class="import-status" id="importStatus"></div>
       </div>
     </div>
 
@@ -622,7 +647,7 @@
           <h2 style="font-size:18px; font-weight:700; margin-bottom:20px; color:var(--blue-dark);">사용 안내</h2>
           <div style="background:white; border-radius:8px; padding:24px; border:1px solid var(--line); margin-bottom:16px;">
             <h3 style="font-size:13px; font-weight:700; color:var(--blue-accent); margin-bottom:12px;">① 프로젝트 정보 입력</h3>
-            <p style="font-size:13px; line-height:1.7; color:var(--text-sub);">좌측 상단에 프로젝트명, 작성일, 작성회사를 입력하면 시방서 표지에 자동 반영됩니다.</p>
+            <p style="font-size:13px; line-height:1.7; color:var(--text-sub);">좌측 상단의 프로젝트명·위치·발주자·작성사·작성일(영문판은 영문 공사명)이 시방서 표지와 일반시방서 1.1·1.2에 반영됩니다. 「해외 현장」을 체크하면 국내 법령명이 「현지 관계법령」 문구로 바뀌고 일반시방서 1.3에 적용 우선순위 문장이 추가됩니다. hvac-calc(용량부하 앱)에서 저장한 JSON을 가져오면 장비 항목이 자동 선택되고 각 항목 끝에 실별 장비·용량 표가 붙습니다.</p>
           </div>
           <div style="background:white; border-radius:8px; padding:24px; border:1px solid var(--line); margin-bottom:16px;">
             <h3 style="font-size:13px; font-weight:700; color:var(--blue-accent); margin-bottom:12px;">② 적용 항목 선택</h3>
@@ -677,7 +702,7 @@ const HVAC_SPECS = {
 1) 본 시방서는 시설공사 중 건축기계설비 분야에 적용한다.
 2) 본 시방서는 설계도서(이하 설계도서라 함은 도면, 시방서, 설계 기준서 등을 말한다)와 함께 관련법령 또는 별도로 정한 규격에 의한 것을 제외하고는 모두 이 시방서에 준하여 적용 시공한다.
 3) 이 시방서에 명시되지 않는 사항은 국토교통부 제정 「건축기계설비공사 표준시방서(기계 부분)」(KCS 31), 입찰안내서 표준시방서를 기준하여 시공하며, 전기관련공사는 「건축설비 표준시방서(전기 부분)」을 기준하여 시공한다.
-
+{{INTL_NOTE}}
 1.4 적용 및 우선
 1) 본 시방서와 표준 시방이 상이할 경우는 본 시방이 우선한다.
 2) 본 시방과 도면이 상이할 경우에는 발주자의 해석에 의한다.
@@ -943,6 +968,67 @@ const HVAC_SPECS = {
 (7) 계약자는 기기의 시운전에 필요한 모든 사항을 준비하여 시운전 계획 및 시험 점검표 등을 발주자에게 제출하여 승인을 받아야 한다.
 (8) 시운전 시 계약자는 발주자의 입회 하에 시운전을 시행하고, 그 결과 보고서를 제출하여야 한다. 시운전에 불합격 시 계약자는 즉각 결함 부분을 시정하여 재 시운전을 시행하여야 한다.
 (9) 풍량, 정압, 냉방능력 등의 성능 시험은 발주자 입회 하에 행한다.
+
+5. 마감 도장
+설치 중에 훼손된 부분 및 미도장 부분은 재도장하여야 하며 반드시 시운전 후 시행해야 한다.`
+        },
+        {
+          id: "cth",
+          name: "항온항습기",
+          content: `항온항습기 설치 공사
+
+1. 일반사항
+1.1 적용범위
+본 시방서는 전산실, 중앙제어실, 전기·통신실 등 연중 일정한 온도·습도 유지가 필요한 실에 설치하는 항온항습기(실내기 및 공랭식 실외기 분리형)의 설치에 적용한다.
+
+1.2 관련 규격
+(1) KS B 6369 : 패키지형 공기조화기 시험방법
+(2) KS B 6141 : 환기용 공기필터 유닛
+(3) 고압가스 안전관리법
+
+2. 자재
+2.1 기기 성능
+(1) 냉방·재열·가습·제습 능력은 설계도면(장비일람표)에 표기된 용량 이상의 제품을 사용하여야 한다.
+(2) 실내 설정 온도·습도 및 허용 편차는 설계도면 또는 발주처 기준에 따르며, 연중 24시간 연속 운전이 가능한 제품이어야 한다.
+(3) 냉매는 제조사 지정 냉매로 하며, 냉매 배관의 최대 허용 길이 및 고저차는 제조사 사양을 준수하여야 한다.
+(4) 장비의 소음은 기기 설치 공사(일반)의 소음 기준에 따른다.
+
+2.2 실내기
+(1) 형식: 도면에 지정된 형식(바닥 설치 상향 토출형, 하향 토출형 등)으로 설치하여야 한다.
+(2) 구성: 송풍기, 증발기, 전기 재열기, 가습기, 공기 필터, 드레인 팬 및 제어반으로 구성된다.
+(3) 가습기: 제조사 표준 방식으로 하며 급수·배수 접속구를 갖추어야 한다.
+(4) 재열기: 단계 제어되는 전기 히터로 하며 과열방지장치를 갖추어야 한다.
+(5) 필터: 쉽게 탈착 및 청소가 가능한 구조이어야 한다.
+(6) 드레인 팬: 내식성 재질로 하며, 설계도면에 지정된 경우 누수 감지 센서를 설치한다.
+(7) 제어반: 온도·습도 표시, 이상 경보 및 외부 경보 접점(자동제어 연동 시)을 갖추어야 한다.
+
+2.3 실외기
+(1) 공랭식 응축기로 하며, 외기 조건 변동에 대응하는 응축압력 제어 기능을 갖추어야 한다.
+(2) 설치는 PAC 시방서의 실외기 사항을 준용한다.
+
+3. 시공
+3.1 설치
+(1) 기기 설치 전 발주자에게 작업 계획서를 제출하고 충분히 협의한 후 설치한다.
+(2) 실내기는 수평을 확인하여 설치하고, 제조사가 지정하는 정비 공간을 확보하여야 한다.
+(3) 이중바닥에 설치하는 경우 실내기 하부 받침대(Floor Stand)를 설치하고 진동이 바닥에 전달되지 않도록 한다.
+(4) 설계도면에 지정된 경우 실내기 주위에 누수 대비 방수턱 또는 바닥 배수구를 설치한다.
+
+3.2 배관
+(1) 냉매 배관: PAC 시방서의 냉매 배관 사항을 준용한다.
+(2) 가습기 급수: 지수밸브 및 스트레이너를 설치하며, 수질은 제조사 요구사항에 따른다.
+(3) 응축수·가습기 배수: 트랩을 설치하고 구배를 확보하여 배수구까지 배관한다. 가습기 배수관은 고온수 배출을 고려한 내열 재질로 한다.
+
+3.3 전기·제어
+(1) 전용 회로 및 누전차단기를 설치하고 접지 공사를 실시하여야 한다.
+(2) 정전 복구 후 자동 재기동 기능을 확인하여야 한다.
+(3) 복수 대수를 설치하는 경우 교대 및 예비(백업) 운전은 설계도면에 따른다.
+
+4. 시험 및 검사
+(1) 냉매 배관의 기밀시험 및 진공시험은 PAC 시방서를 준용한다.
+(2) 냉방·재열·가습·제습 각 운전 모드와 설정 온도·습도 유지 상태를 확인하여야 한다.
+(3) 고온·저온·고습·저습·누수·필터 이상 경보 동작을 확인하여야 한다.
+(4) 계약자는 시운전 계획 및 시험 점검표 등을 발주자에게 제출하여 승인을 받아야 한다.
+(5) 시운전 시 계약자는 발주자의 입회 하에 시운전을 시행하고, 그 결과 보고서를 제출하여야 한다.
 
 5. 마감 도장
 설치 중에 훼손된 부분 및 미도장 부분은 재도장하여야 하며 반드시 시운전 후 시행해야 한다.`
@@ -1297,7 +1383,7 @@ PAC 시방서 시공 일반사항을 준용한다.
         },
         {
           id: "radiator",
-          name: "라디에이터",
+          name: "라디에이터 (온수·증기식)",
           content: `라디에이터 설치 공사
 
 1. 일반사항
@@ -1333,6 +1419,40 @@ PAC 시방서 시공 일반사항을 준용한다.
 (2) 통수 시험을 실시하여 누수 여부를 확인하여야 한다.
 (3) 앵글밸브, 공기벤트, 라디에이터 트랩의 동작 상태를 확인하여야 한다.
 (4) 시운전 시 발주자의 입회 하에 시운전을 시행하고, 그 결과 보고서를 제출하여야 한다.`
+        },
+        {
+          id: "radiator_elec",
+          name: "전기 라디에이터",
+          content: `전기 라디에이터 설치 공사
+
+1. 일반사항
+1.1 적용범위
+본 시방서는 화장실, 탈의실 등의 보조 난방용으로 벽에 설치하는 전기식 라디에이터(전기 패널 히터)의 설치에 적용한다.
+
+1.2 관련 규격
+(1) 전기사업법 및 전기설비기술기준
+
+2. 자재
+2.1 기기 성능
+(1) 정격 용량(W) 및 전압은 설계도면(장비일람표)에 따른다.
+(2) 온도조절기 및 과열방지장치를 내장하여야 한다.
+(3) 욕실 등 물기가 있는 장소에 설치하는 제품은 설계도면에 지정된 방수 등급 이상이어야 한다.
+(4) 외함은 내식성 재질 또는 방청 도장 처리된 것으로 한다.
+
+3. 시공
+3.1 설치
+(1) 전용 브라켓으로 벽체에 견고히 고정하여야 한다.
+(2) 설치 높이 및 위치는 설계도면에 따르며, 샤워수 등 물이 직접 닿지 않는 위치에 설치한다.
+(3) 가연물과의 이격거리 및 주위 여유 공간은 제조사 사양에 따른다.
+
+3.2 전기 연결
+(1) 전용 회로 및 누전차단기를 설치하여야 한다.
+(2) 접지 공사를 실시하여야 한다.
+
+4. 시험 및 검사
+(1) 절연저항을 측정하여야 한다.
+(2) 온도조절 및 과열방지장치 동작을 확인하여야 한다.
+(3) 시운전 시 발주자의 입회 하에 시운전을 시행하고, 그 결과 보고서를 제출하여야 한다.`
         }
       ]
     },
@@ -1501,6 +1621,35 @@ PAC 시방서 시공 일반사항을 준용한다.
 (2) 셔터 작동 상태를 확인하여야 한다.
 (3) 방수 처리 상태를 확인하여야 한다.
 (4) 시운전 시 발주자의 입회 하에 시운전을 시행하여야 한다.`
+        },
+        {
+          id: "vent_cap",
+          name: "벤트캡",
+          content: `벤트캡 설치 공사
+
+1. 일반사항
+1.1 적용범위
+본 시방서는 외벽에 설치되는 환기·배기 덕트의 말단(벽부형팬, 전열교환기 외기·배기구, 천정형팬 배기 등)에 설치하는 벤트캡의 설치에 적용한다.
+
+2. 자재
+2.1 본체
+(1) 재질: 스테인리스강(STS 304) 또는 알루미늄 등 내식성 재질로 하며, 해안 등 염해 지역은 설계도면에 지정된 재질로 한다.
+(2) 형식: 빗물 침입을 방지하는 후드형으로 하며, 내부에 방충망을 설치하여야 한다.
+(3) 설계도면에 지정된 경우 역풍 방지 셔터(댐퍼)를 내장한다.
+(4) 규격: 접속 덕트 관경 이상으로 하여 유효 개구 면적을 확보하여야 한다.
+
+3. 시공
+3.1 설치
+(1) 외부 측이 하향이 되도록 설치하여 빗물이 덕트 내로 유입되지 않도록 한다.
+(2) 외벽 관통부는 슬리브를 설치하고 실링재로 방수 처리하여 외벽 마감과 일체가 되도록 한다.
+(3) 외기 도입구와 배기구는 최대한 이격하여 설치하여야 한다.
+(4) 앵커 또는 스크류로 외벽에 견고히 고정하여야 한다.
+(5) 방화구획 관통 시에는 덕트공사의 방화댐퍼 사항을 따른다.
+
+4. 시험 및 검사
+(1) 외벽 관통부 방수 상태를 확인하여야 한다.
+(2) 방충망 및 셔터 작동 상태를 확인하여야 한다.
+(3) 환기팬 시운전 시 배기·급기가 원활한지 확인하여야 한다.`
         }
       ]
     },
@@ -1702,6 +1851,52 @@ PAC 시방서 시공 일반사항을 준용한다.
       id: "plumbing_mech",
       name: "배관·기계실",
       items: [
+        {
+          id: "water_direct",
+          name: "수도직결 급수",
+          content: `수도직결 급수설비 공사
+
+1. 일반사항
+1.1 적용범위
+본 시방서는 상수도 본관에서 저수조 및 급수펌프를 거치지 않고 건물 내로 직접 급수하는 수도직결식 급수설비(인입관, 계량기, 감압·역류방지 장치 포함)의 공사에 적용한다.
+
+1.2 관련 규격
+(1) 수도법
+(2) 상수도 사업자의 급수공사 기준
+
+2. 자재
+2.1 인입부
+(1) 계량기 및 계량기함은 상수도 사업자가 지정하거나 승인한 제품으로 한다.
+(2) 계량기 전후에 지수밸브를 설치하여야 한다.
+
+2.2 역류방지
+(1) 계량기 2차측에 역류방지밸브(체크밸브)를 설치하여야 한다.
+(2) 상수도 사업자 또는 설계도면이 지정하는 경우 지정 형식의 역류방지기를 설치한다.
+
+2.3 감압
+(1) 인입 수압이 설계도면의 기구 사용압력을 초과하는 경우 감압밸브를 설치하여야 한다.
+(2) 감압밸브에는 스트레이너, 전후 압력계 및 바이패스 배관을 설치한다.
+
+2.4 배관 재질
+배관공사(일반) 시방서의 배관 재질 및 이음 기준을 준용한다.
+
+3. 시공
+3.1 인입
+(1) 인입 위치 및 관경은 설계도면에 따르며, 상수도 사업자의 승인을 받아야 한다.
+(2) 공사 착수 전 인입 지점의 수압을 측정하여 발주자에게 보고하고, 최상층·최원거리 기구의 소요 압력 확보 여부를 확인한다. 부족한 경우 발주자와 협의한다.
+(3) 매설 인입관의 매설 깊이 및 보호 방법은 상수도 사업자 기준 및 설계도면에 따르며, 매설 표시테이프를 설치한다.
+
+3.2 건물 내 배관
+(1) 음용수 배관은 비음용수 배관 및 기기와 직접 접속(크로스 커넥션)하여서는 안 된다.
+(2) 급속 폐쇄 기구가 있는 계통에는 설계도면에 따라 수격방지기를 설치한다.
+(3) 배관 지지, 구배 및 보온은 배관공사(일반) 및 보온공사 시방서를 준용한다.
+
+4. 시험 및 검사
+(1) 수압시험은 배관공사(일반) 시방서 수압시험 기준의 「급수(직결)」 기준에 따른다.
+(2) 통수 및 관내 세척을 실시하여야 한다.
+(3) 역류방지밸브 및 감압밸브의 작동 상태를 확인하여야 한다.
+(4) 상수도 사업자 또는 발주자가 요구하는 경우 수질검사를 실시한다.`
+        },
         {
           id: "pump",
           name: "급수펌프",
@@ -2009,6 +2204,53 @@ PAC 시방서 시공 일반사항을 준용한다.
 (1) 수압 시험을 실시하여야 한다. (급수 배관 준용, 최소 0.75MPa)
 (2) 급탕 도달 온도 및 도달 시간을 측정하여야 한다.
 (3) 배관 시공 후에는 발주자의 입회 하에 수압시험을 행하고 기록을 제출한다.`
+        },
+        {
+          id: "ref_branch",
+          name: "냉매배관·분지관",
+          content: `냉매배관 및 분지관 공사
+
+1. 일반사항
+1.1 적용범위
+본 시방서는 멀티형 에어컨(SAC, EHP, VRF)의 실외기와 실내기 사이 냉매배관 및 분지관(분기 조인트, 분기 헤더) 공사에 적용한다.
+
+1.2 관련 규격
+(1) KS D 5301 : 이음매 없는 동 및 동합금관
+(2) 고압가스 안전관리법
+(3) 장비 제조사 설치 지침
+
+2. 자재
+2.1 냉매배관
+(1) 냉매 배관의 재질은 인탈산 재질의 99.8% 이상의 순동관을 사용하여야 한다.
+(2) 관경 및 두께는 제조사 배관 선정표 및 설계도면에 따른다.
+
+2.2 분지관
+(1) 장비 제조사 전용 분기 조인트(Y형) 또는 분기 헤더를 사용하여야 하며, 현장 제작 티(Tee)는 사용하여서는 안 된다.
+(2) 분지관 규격은 하류 실내기 용량 합계에 따라 제조사 선정표로 정한다.
+
+2.3 보온
+(1) 가스관과 액관을 각각 보온하여야 한다.
+(2) 분지관은 제조사 전용 보온 커버 또는 배관 보온재와 같은 두께 이상의 보온재로 보온한다.
+
+3. 시공
+3.1 분지관 설치
+(1) 분기 조인트는 제조사 지침에 따라 수평 또는 수직으로 설치하며 허용 기울기를 준수하여야 한다.
+(2) 분기 조인트 전후의 직관 길이는 제조사 지침 이상으로 확보하여야 한다.
+(3) 분기 후 실내기까지의 배관 길이 및 고저차는 제조사 허용치 이내이어야 한다.
+(4) 분지관은 점검이 가능한 위치에 설치하며, 천장 내 설치 시 점검구를 확보한다.
+
+3.2 접합
+(1) 브레이징 접합 시 관 내부를 질소로 치환하여 산화 피막 생성을 방지하여야 한다.
+(2) 플레어 접합은 실내기 접속부에 한정하며, 토크 렌치로 제조사 지정 토크로 체결한다.
+
+3.3 지지 및 표시
+(1) 배관 지지는 보온재 위에서 지지 밴드로 하며, 지지 간격은 배관공사(일반) 시방서를 준용한다.
+(2) 실외기 계통별로 배관에 식별 표시를 한다.
+
+4. 시험 및 검사
+(1) 기밀시험 및 진공시험은 PAC 시방서를 준용한다.
+(2) 추가 냉매 충전량은 실제 배관 길이를 기준으로 제조사 산식에 따라 산정하고, 충전량을 실외기에 표시하며 기록을 제출한다.
+(3) 시운전 시 계약자는 발주자의 입회 하에 시운전을 시행하고, 그 결과 보고서를 제출하여야 한다.`
         }
       ]
     },
@@ -2688,6 +2930,7 @@ const ITEM_TAGS = {
   'equip_install':    'required',
   // 공조·냉난방 - 모두 선택
   'pac':              'optional',
+  'cth':              'optional',
   'sac':              'optional',
   'ehp':              'optional',
   'doas':             'optional',
@@ -2695,20 +2938,24 @@ const ITEM_TAGS = {
   'ahu':              'optional',
   'unit_heater':      'optional',
   'radiator':         'optional',
+  'radiator_elec':    'optional',
   // 환기 - 모두 선택
   'inline_fan':       'optional',
   'ceiling_fan':      'optional',
   'wall_fan':         'optional',
+  'vent_cap':         'optional',
   // 열원·위생 - 조건별
   'elec_waterheater': 'sanitary',
   'elec_boiler':      'optional',
   'cooling_tower':    'optional',
   // 배관·기계실 - 조건별
+  'water_direct':     'sanitary',
   'pump':             'optional',
   'water_tank':       'sanitary',
   // 배관 - 조건별
   'piping_general':   'optional',
   'piping_hotwater':  'sanitary',
+  'ref_branch':       'optional',
   // 보온 - 조건별
   'insulation_general': 'optional',
   // 덕트 - 조건별
@@ -2757,6 +3004,7 @@ const QUICK_SETS = {
   ventduct: [
     'general_01', 'equip_install',
     'inline_fan',                   // 대표 환기기기
+    'vent_cap',                     // 외벽 말단 벤트캡
     'duct_general',                 // 덕트
     'insulation_general',           // 보온
     'metalwork', 'painting',
@@ -2916,6 +3164,8 @@ function updateCatCheckState(catId) {
 
 function updateCount() {
   document.getElementById('selectedCount').textContent = selectedIds.size;
+  const btn = document.querySelector('.btn-selectall');
+  if(btn) btn.textContent = selectedIds.size === getAllItems().length ? '전체 해제' : '전체 선택';
 }
 
 function selectAll() {
@@ -2931,7 +3181,6 @@ function selectAll() {
   });
   HVAC_SPECS.categories.forEach(cat => updateCatCheckState(cat.id));
   updateCount();
-  document.querySelector('.btn-selectall').textContent = allSelected ? '전체 선택' : '전체 해제';
 }
 
 function getAllItems() {
@@ -2939,35 +3188,312 @@ function getAllItems() {
 }
 
 // ============================================================
+// 언어·해외 현장 옵션
+// ============================================================
+function docLang() { return document.getElementById('docLang').value; }
+function isOverseas() { return document.getElementById('optOverseas').checked; }
+function enReady() { return typeof SPEC_EN !== 'undefined' && !!(SPEC_EN && SPEC_EN.items); }
+function enItem(item) { return (docLang() === 'en' && enReady()) ? SPEC_EN.items[item.id] : null; }
+function catName(cat) {
+  if(docLang() === 'en' && enReady() && SPEC_EN.cats[cat.id]) return SPEC_EN.cats[cat.id];
+  return cat.name;
+}
+function itemName(item) { const e = enItem(item); return e ? e.name : item.name; }
+function itemRaw(item) { const e = enItem(item); return e ? e.content : item.content; }
+function onLangChange() {
+  if(docLang() === 'en' && !enReady()) {
+    document.getElementById('docLang').value = 'ko';
+    showToast('⚠️ 영문 데이터(spec_en.js)를 불러오지 못했습니다.');
+    return;
+  }
+  if(previewGenerated) generatePreview();
+}
+
+// 문서에 쓰는 고정 문구
+const DOC_TXT = {
+  ko: { coverLabel:'기계설비공사 시방서', coverSub:'HVAC · 기계설비 공사 시방서', client:'발주자', loc:'위치', author:'작성사', date:'작성일', count:'수록 항목',
+        tocTitle:'수록 시방서 목록', wordToc:'시방서 목록', projDef:'○○ 프로젝트', locDef:'○○ 소재지', clientDef:'○○ 발주자', file:'시방서',
+        eqTitle:'적용 장비 (hvac-calc 저장본)', eqHead:['실명','모델','대수','주요 용량'], page:'쪽' },
+  en: { coverLabel:'MECHANICAL SPECIFICATIONS', coverSub:'HVAC & Plumbing Works Specifications', client:'Owner', loc:'Location', author:'Prepared by', date:'Date', count:'Sections',
+        tocTitle:'Table of Contents', wordToc:'Table of Contents', projDef:'○○ Project', locDef:'○○ Site', clientDef:'○○ Owner', file:'Specifications',
+        eqTitle:'Applied equipment (from hvac-calc file)', eqHead:['Room','Model','Qty','Capacity'], page:'Page' },
+};
+function T() { return DOC_TXT[docLang()] || DOC_TXT.ko; }
+
+// 해외 현장: 국내 법령·국내 전용 조건 → 현지 관계법령 문구 (긴 것부터 한 번에 치환)
+const LOCAL_SUBST = {
+  ko: [
+    ['소방시설 설치 및 관리에 관한 법률', '현지 소방 관계법령'],
+    ['건축물의 설비기준 등에 관한 규칙', '현지 건축설비 관계법령'],
+    ['건축물의 에너지절약 설계기준', '현지 에너지절약 관계기준'],
+    ['전기사업법 및 전기설비기술기준', '현지 전기 관계법령 및 기준'],
+    ['수질 및 수생태계 보전에 관한 법률', '현지 수질 관계법령'],
+    ['레지오넬라균 예방 지침 (보건복지부)', '현지 보건당국의 레지오넬라균 예방 지침'],
+    ['환경부 먹는물 수질기준', '현지 먹는물 수질기준'],
+    ['고압가스 안전관리법', '현지 고압가스·냉매 안전 관계법령'],
+    ['에너지이용합리화법', '현지 에너지 관계법령'],
+    ['실내공기질 관리법', '현지 실내공기질 관계기준'],
+    ['기계설비법 기술기준', '현지 기계설비 관계기준'],
+    ['소음·진동관리법', '현지 소음·진동 관계법령'],
+    ['소방검사 규칙', '현지 소방 검사기준'],
+    ['식품위생법', '현지 식품위생 기준'],
+    ['하수도법', '현지 하수도 관계법령'],
+    ['수도법', '현지 상수도 관계법령'],
+    ['건축법', '현지 건축 관계법령'],
+    ['소방법', '현지 소방 관계법령'],
+    ['에너지소비효율등급 1등급 또는 2등급 이상의 제품', '현지 에너지효율 기준 및 발주처 기준에 적합한 제품'],
+    ['에너지소비효율등급 1등급 이상의 제품', '현지 에너지효율 기준 및 발주처 기준에 적합한 제품'],
+    ['외기 -15℃에서도', '현지 설계 외기조건에서'],
+    ['동절기 동파를 방지하기 위해', '동파 우려가 있는 경우 이를 방지하기 위해'],
+  ],
+  en: [
+    ['Act on Installation and Management of Fire Protection Systems (Korea)', 'local fire protection laws and regulations'],
+    ['Rules on Equipment Standards for Buildings (Korea)', 'local building services laws and regulations'],
+    ['Energy Saving Design Standards for Buildings (Korea)', 'local energy conservation standards'],
+    ['Electric Utility Act and Technical Standards for Electrical Installations (Korea)', 'local electrical laws, codes and standards'],
+    ['Water Environment Conservation Act (Korea)', 'local water quality laws and regulations'],
+    ['Legionella Prevention Guidelines (Ministry of Health and Welfare, Korea)', 'Legionella prevention guidelines of the local health authority'],
+    ['Drinking Water Quality Standards (Ministry of Environment, Korea)', 'local drinking water quality standards'],
+    ['High-Pressure Gas Safety Control Act (Korea)', 'local laws and regulations on high-pressure gas and refrigerant safety'],
+    ['Energy Use Rationalization Act (Korea)', 'local energy laws and regulations'],
+    ['Indoor Air Quality Control Act (Korea)', 'local indoor air quality standards'],
+    ['Technical Standards of the Mechanical Equipment Act (Korea)', 'local mechanical installation standards'],
+    ['Noise and Vibration Control Act (Korea)', 'local noise and vibration laws and regulations'],
+    ['Fire Inspection Rules (Korea)', 'local fire inspection standards'],
+    ['Food Sanitation Act (Korea)', 'local food sanitation standards'],
+    ['Sewerage Act (Korea)', 'local sewerage laws and regulations'],
+    ['Water Supply Act (Korea)', 'local water supply laws and regulations'],
+    ['Building Act (Korea)', 'local building laws and regulations'],
+    ['Fire Services Act (Korea)', 'local fire protection laws and regulations'],
+    ['a Korean energy efficiency rating of Grade 1 or 2 or higher', 'energy efficiency complying with local standards and the Owner\'s requirements'],
+    ['a Korean energy efficiency rating of Grade 1 or higher', 'energy efficiency complying with local standards and the Owner\'s requirements'],
+    ['even at an outdoor temperature of -15℃', 'at the local design outdoor conditions'],
+    ['to prevent freezing in winter', 'where there is a risk of freezing'],
+  ],
+};
+const INTL_NOTE = {
+  ko: '4) 해외 현장의 경우 현지 관계법령·기준 및 발주처 기준을 우선 적용하며, KCS·KS 등 국내 기준은 이에 저촉되지 않는 범위에서 적용한다.\n',
+  en: '4) For overseas sites, local laws, codes and standards and the Owner\'s standards shall take precedence; Korean standards (KCS, KS, etc.) shall apply to the extent that they do not conflict therewith.\n',
+};
+function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+function localize(text) {
+  if(!isOverseas()) return text;
+  const pairs = LOCAL_SUBST[docLang()] || [];
+  const re = new RegExp(pairs.map(p => escRe(p[0])).join('|'), 'g');
+  const map = Object.fromEntries(pairs);
+  return text.replace(re, m => map[m]);
+}
+
+// ============================================================
 // 플레이스홀더 치환
 // ============================================================
 function buildScopeList() {
   // 선택된 항목 기반으로 공사범위 자동 생성
+  const en = docLang() === 'en';
   const scopes = [];
   const ids = [...selectedIds];
-  const hasCooling = ids.some(id => ['pac','sac','ehp','ahu','doas','erv','unit_heater','radiator','elec_boiler','cooling_tower'].includes(id));
-  const hasVent    = ids.some(id => ['inline_fan','ceiling_fan','wall_fan'].includes(id));
-  const hasSanitary= ids.some(id => ['sanitary_general','piping_hotwater','water_tank','elec_waterheater'].includes(id));
+  const hasCooling = ids.some(id => ['pac','cth','sac','ehp','ahu','doas','erv','unit_heater','radiator','radiator_elec','elec_boiler','cooling_tower','ref_branch'].includes(id));
+  const hasVent    = ids.some(id => ['inline_fan','ceiling_fan','wall_fan','vent_cap'].includes(id));
+  const hasSanitary= ids.some(id => ['sanitary_general','piping_hotwater','water_tank','elec_waterheater','water_direct'].includes(id));
   const hasPiping  = ids.some(id => ['piping_general'].includes(id));
   const hasDuct    = ids.some(id => ['duct_general'].includes(id));
-
-  if(hasCooling) scopes.push('냉·난방 설비공사');
-  if(hasVent || hasDuct) scopes.push('환기 설비공사');
-  if(hasSanitary) scopes.push('위생설비 공사');
-  if(hasPiping && !hasCooling && !hasSanitary) scopes.push('배관설비 공사');
-
-  if(scopes.length === 0) scopes.push('기계설비 공사');
-
+  if(hasCooling) scopes.push(en ? 'Heating and cooling (HVAC) works' : '냉·난방 설비공사');
+  if(hasVent || hasDuct) scopes.push(en ? 'Ventilation works' : '환기 설비공사');
+  if(hasSanitary) scopes.push(en ? 'Plumbing works' : '위생설비 공사');
+  if(hasPiping && !hasCooling && !hasSanitary) scopes.push(en ? 'Piping works' : '배관설비 공사');
+  if(scopes.length === 0) scopes.push(en ? 'Mechanical works' : '기계설비 공사');
   return scopes.map((s, i) => `${i+1}) ${s}\n`).join('');
 }
-
 function applyTemplate(content, projName, location, client) {
   const scopeList = buildScopeList();
-  return content
+  const filled = content
     .replace(/{{PROJ_NAME}}/g,    projName)
     .replace(/{{LOCATION}}/g,     location)
     .replace(/{{CLIENT}}/g,       client)
-    .replace(/{{SCOPE_LIST}}/g,   scopeList);
+    .replace(/{{SCOPE_LIST}}/g,   scopeList)
+    .replace(/{{INTL_NOTE}}/g,    isOverseas() ? (INTL_NOTE[docLang()] || '') : '');
+  return localize(filled);
+}
+// 항목 하나의 최종 본문 (치환 + 가져온 장비표)
+function itemText(item, info) {
+  let txt = applyTemplate(itemRaw(item), info.projName, info.location, info.client);
+  const eq = equipTable(item.id);
+  if(eq) txt += '\n\n' + eq;
+  return txt;
+}
+function projectInfo() {
+  const t = T();
+  const v = id => document.getElementById(id).value.trim();
+  const projKo = v('projName') || t.projDef;
+  return {
+    projName: docLang() === 'en' ? (v('projNameEn') || v('projName') || t.projDef) : projKo,
+    location: v('projLocation') || t.locDef,
+    client:   v('projClient')   || t.clientDef,
+    author:   v('projAuthor'),
+    date:     v('projDate'),
+  };
+}
+
+// ============================================================
+// hvac-calc 저장 JSON 가져오기 (장비 선택 + 실별 장비표)
+// ============================================================
+let IMPORTED = null;   // {file, project, rooms}
+const n0 = x => (x === null || x === undefined || x === '' || x === '-') ? null : x;
+const fmtNum = x => { const v = Number(x); return isFinite(v) ? (Math.round(v * 100) / 100).toLocaleString('en-US') : String(x); };
+function capStr(parts) { return parts.filter(Boolean).join(', ') || '-'; }
+function roomEquip(itemId) {
+  if(!IMPORTED) return [];
+  const en = docLang() === 'en';
+  const L = en ? {c:'Cooling', h:'Heating', r:'Ref. pipe', gl:'gas/liquid', af:'Airflow', sp:'S.P.', st:'Storage', p:'Power'}
+               : {c:'냉방', h:'난방', r:'냉매관', gl:'가스/액', af:'풍량', sp:'정압', st:'저탕', p:'전력'};
+  const rows = [];
+  const rooms = IMPORTED.rooms || [];
+  const add = (r, model, cnt, cap) => rows.push([r.name || r.id, model || '-', String(n0(cnt) ?? 1), cap]);
+  const refStr = c => (n0(c.gas) || n0(c.liq)) ? `${L.r}(${L.gl}) Ø${n0(c.gas) ?? '-'}/Ø${n0(c.liq) ?? '-'} mm` : '';
+  rooms.forEach(r => {
+    const cc = r.capC || {}, ch = r.capH || {}, cv = r.capV || {}, hw = r.capHW || {};
+    const pacStd = c => capStr([n0(c.ccStd) != null ? `${L.c} ${fmtNum(c.ccStd)} kW` : '', n0(c.hcStd) != null ? `${L.h} ${fmtNum(c.hcStd)} kW` : '', refStr(c)]);
+    const model2 = c => [n0(c.model), n0(c.ouModel)].filter(Boolean).join(' / ');
+    if(itemId === 'pac') {
+      if(r.ce === 'PAC') add(r, model2(cc), cc.cnt, pacStd(cc));
+      else if(r.he === 'PAC') { const c = r.capP || (r.ce === 'CTH' ? {} : cc); add(r, model2(c), c.cnt, pacStd(c)); }
+    }
+    if(itemId === 'cth' && r.ce === 'CTH') add(r, model2(cc), cc.cnt, pacStd(cc));
+    if(itemId === 'ehp' && (r.ce === 'EHP' || r.he === 'EHP'))
+      add(r, capStr([n0(cc.model), n0(cc.ehpInType)]), cc.cnt,
+          capStr([n0(cc.ehpInCc) != null ? `${L.c} ${fmtNum(cc.ehpInCc / 1000)} kW` : '', n0(cc.ehpInHc) != null ? `${L.h} ${fmtNum(cc.ehpInHc / 1000)} kW` : '']));
+    if(itemId === 'radiator_elec' && r.he === '라디에이터') add(r, ch.model, ch.cnt, n0(ch.pw) != null ? `${L.p} ${fmtNum(ch.pw)} W` : (n0(ch.selCap) != null ? `${fmtNum(ch.selCap)} W` : '-'));
+    if(itemId === 'unit_heater' && r.he === '유니트히터') add(r, ch.model, ch.cnt, n0(ch.selCap) != null ? `${fmtNum(ch.selCap)} W` : '-');
+    const ventMap = {erv:'전열교환기', inline_fan:'인라인덕트팬', ceiling_fan:'천정형팬', wall_fan:'벽부형팬'};
+    if(ventMap[itemId] && r.ve === ventMap[itemId]) {
+      const af = n0(cv.af) || n0(cv.saf);
+      add(r, cv.model, cv.cnt, capStr([af != null ? `${L.af} ${fmtNum(af)} m³/h` : '', n0(cv.sp) != null ? `${L.sp} ${fmtNum(cv.sp)} Pa` : '']));
+    }
+    if(itemId === 'elec_waterheater' && r.san === '전기온수기')
+      add(r, capStr([n0(hw.model), n0(hw.type)]), n0(hw.cnt) ?? 1, capStr([n0(hw.vol) != null ? `${L.st} ${fmtNum(hw.vol)} L` : '', n0(hw.kw) != null ? `${fmtNum(hw.kw)} kW` : '']));
+  });
+  // EHP·냉매분지관: 실외기 (project.ehpZ)
+  if(itemId === 'ehp' || itemId === 'ref_branch') {
+    const zs = (IMPORTED.project && IMPORTED.project.ehpZ) || [];
+    zs.forEach((z, i) => {
+      if(!n0(z.ouModel) && !n0(z.ouCc)) return;
+      const nm = (en ? 'Outdoor unit ' : '실외기 ') + (n0(z.ouTag) || (i + 1));
+      const cap = itemId === 'ehp'
+        ? capStr([n0(z.ouCc) != null ? `${L.c} ${fmtNum(z.ouCc / 1000)} kW` : '', n0(z.ouHc) != null ? `${L.h} ${fmtNum(z.ouHc / 1000)} kW` : '', (n0(z.ouGas) || n0(z.ouLiq)) ? `${L.r}(${L.gl}) Ø${n0(z.ouGas) ?? '-'}/Ø${n0(z.ouLiq) ?? '-'} mm` : ''])
+        : capStr([(n0(z.ouGas) || n0(z.ouLiq)) ? `${L.r}(${L.gl}) Ø${n0(z.ouGas) ?? '-'}/Ø${n0(z.ouLiq) ?? '-'} mm` : '', `${(z.rooms || []).length}${en ? ' rooms' : '개 실'}`]);
+      rows.push([nm, z.ouModel || '-', '1', cap]);
+    });
+  }
+  if(en) {   // 장비표 안의 한글 값 → 영문 용어
+    const TERM = [['(모델 미정)', '(model TBD)'], ['모델 미정', 'model TBD'], ['(고효율)', '(high efficiency)'], ['천정 카세트형', 'ceiling cassette'],
+                  ['카세트형', 'cassette'], ['스탠드형', 'floor standing'], ['벽걸이형', 'wall mounted'], ['벽부형', 'wall mounted'], ['천정형', 'ceiling'], ['소형', 'small'], ['고압', 'high pressure'], ['이노텍', 'Innotech']];
+    const tr = v => TERM.reduce((x, [k, e]) => x.split(k).join(e), String(v));
+    rows.forEach(r => { for(let i = 0; i < r.length; i++) r[i] = tr(r[i]); });
+  }
+  return rows;
+}
+function equipTable(itemId) {
+  const rows = roomEquip(itemId);
+  if(!rows.length) return '';
+  const t = T();
+  const line = r => '   ' + r.join(' | ');
+  return `<${t.eqTitle}: ${IMPORTED.file}>\n` + [line(t.eqHead), ...rows.map(line)].join('\n');
+}
+function importHvacCalc(ev) {
+  const f = ev.target.files[0];
+  ev.target.value = '';
+  if(!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    const st = document.getElementById('importStatus');
+    try {
+      const d = JSON.parse(rd.result);
+      if(!d || !Array.isArray(d.rooms) || !d.project) throw new Error('hvac-calc 저장 형식(project·rooms)이 아닙니다.');
+      IMPORTED = { file: f.name, project: d.project, rooms: d.rooms };
+      const p = d.project;
+      const setIf = (id, v) => { const el = document.getElementById(id); if(el && !el.value && v) el.value = String(v).trim(); };
+      setIf('projName', p.name); setIf('projLocation', p.site); setIf('projClient', p.client);
+      if(/^\d{4}-\d{2}-\d{2}$/.test(p.date || '')) setIf('projDate', p.date);
+      // 장비 → 항목
+      const ids = new Set(['general_01', 'equip_install', 'metalwork', 'painting']);
+      const R = d.rooms;
+      const has = (k, v) => R.some(r => r[k] === v);
+      if(has('ce','PAC') || has('he','PAC')) ids.add('pac');
+      if(has('ce','CTH')) ids.add('cth');
+      if(has('ce','EHP') || has('he','EHP')) { ids.add('ehp'); ids.add('ref_branch'); }
+      if(has('he','라디에이터')) ids.add('radiator_elec');
+      if(has('he','유니트히터')) ids.add('unit_heater');
+      if(has('ve','전열교환기')) { ids.add('erv'); ids.add('duct_general'); }
+      if(has('ve','인라인덕트팬')) { ids.add('inline_fan'); ids.add('duct_general'); }
+      if(has('ve','천정형팬')) ids.add('ceiling_fan');
+      if(has('ve','벽부형팬')) ids.add('wall_fan');
+      if(['erv','wall_fan','ceiling_fan','inline_fan'].some(x => ids.has(x))) ids.add('vent_cap');
+      if(['pac','cth','ehp','erv','inline_fan'].some(x => ids.has(x))) ids.add('insulation_general');
+      const hasHW = has('san','전기온수기');
+      if(hasHW) ids.add('elec_waterheater');
+      const sanRooms = R.some(r => ['toilet','shower'].includes(r.type));
+      if(hasHW || sanRooms) { ['sanitary_general','piping_general','piping_hotwater','insulation_general'].forEach(x => ids.add(x)); }
+      const sup = p.supplyType || 'booster';
+      if(hasHW || sanRooms) {
+        if(sup === 'direct') ids.add('water_direct'); else { ids.add('water_tank'); ids.add('pump'); }
+      }
+      const unmapped = [...new Set(R.flatMap(r => [r.ve === '루프팬' ? '루프팬' : '', r.san === '보일러(중앙식)' ? '보일러(중앙식)' : '']).filter(Boolean))];
+      getAllItems().forEach(it => { selectedIds.delete(it.id); updateItemUI(it.id, false); });
+      ids.forEach(id => { if(getAllItems().some(it => it.id === id)) { selectedIds.add(id); updateItemUI(id, true); } });
+      HVAC_SPECS.categories.forEach((cat, ci) => { updateCatCheckState(cat.id); if(cat.items.some(i => selectedIds.has(i.id))) toggleCat(ci, null, true); });
+      updateCount();
+      const supLb = {direct:'수도직결식', booster:'저수조+부스터펌프식', elevated:'저수조+고가수조식'}[sup] || sup;
+      st.className = 'import-status' + (unmapped.length ? ' warn' : '');
+      st.textContent = `✔ ${f.name}: 실 ${R.length}개, 항목 ${selectedIds.size}개 자동 선택 (급수: ${supLb})` +
+        (unmapped.length ? `\n⚠ 시방 항목 없음: ${unmapped.join(', ')}` : '') +
+        '\n관경은 냉매관(가스/액)만 반영 — 급수·배수 관경은 위생배관 앱 값 사용';
+      if(previewGenerated) generatePreview();
+      showToast('📥 hvac-calc 저장본을 가져왔습니다.');
+    } catch(e) {
+      st.className = 'import-status warn';
+      st.textContent = '⚠ 가져오기 실패: ' + e.message;
+    }
+  };
+  rd.readAsText(f, 'utf-8');
+}
+
+// ============================================================
+// 본문 → 블록 (문단 줄 / 표)
+// ============================================================
+function toBlocks(text) {
+  const lines = text.split('\n');
+  const blocks = [];
+  let tbl = null;
+  lines.forEach(line => {
+    if(line.includes('|')) {
+      if(/^[\s\-|]+$/.test(line)) return;               // 구분선
+      if(!tbl) { tbl = { type: 'table', rows: [] }; blocks.push(tbl); }
+      tbl.rows.push(line.split('|').map(c => c.trim()));
+    } else {
+      tbl = null;
+      blocks.push({ type: 'line', text: line });
+    }
+  });
+  blocks.forEach(b => {   // 열 수 맞춤
+    if(b.type !== 'table') return;
+    const n = Math.max(...b.rows.map(r => r.length));
+    b.rows.forEach(r => { while(r.length < n) r.push(''); });
+  });
+  return blocks;
+}
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function blocksToHtml(blocks) {
+  let html = '', buf = [];
+  const flush = () => { if(buf.length) { html += buf.map(escHtml).join('\n') + '\n'; buf = []; } };
+  blocks.forEach(b => {
+    if(b.type === 'line') { buf.push(b.text); return; }
+    flush();
+    html += '<table class="spec-tbl">' + b.rows.map(r => '<tr>' + r.map(c => `<td>${escHtml(c)}</td>`).join('') + '</tr>').join('') + '</table>';
+  });
+  flush();
+  return html;
 }
 
 // ============================================================
@@ -2975,56 +3501,53 @@ function applyTemplate(content, projName, location, client) {
 // ============================================================
 function generatePreview() {
   if(selectedIds.size === 0) { showToast('항목을 1개 이상 선택해주세요.'); return; }
-
   document.getElementById('loadingOverlay').classList.add('show');
   setTimeout(() => {
-    const projName  = document.getElementById('projName').value     || '○○ 프로젝트';
-    const location  = document.getElementById('projLocation').value || '○○ 소재지';
-    const client    = document.getElementById('projClient').value   || '○○ 발주자';
-
+    const info = projectInfo();
+    const t = T();
     let itemCount = 0;
     let tocChips = '';
     let bodyHTML = '';
-
     HVAC_SPECS.categories.forEach(cat => {
       const selected = cat.items.filter(i => selectedIds.has(i.id));
       if(selected.length === 0) return;
-      tocChips += selected.map(i => `<div class="toc-chip">${i.name}</div>`).join('');
+      tocChips += selected.map(i => `<div class="toc-chip">${escHtml(itemName(i))}</div>`).join('');
       bodyHTML += `<div class="spec-section">
-        <div class="spec-cat-title">${cat.name}</div>
+        <div class="spec-cat-title">${escHtml(catName(cat))}</div>
         ${selected.map(item => {
           itemCount++;
-          const content = applyTemplate(item.content, projName, location, client);
+          const content = blocksToHtml(toBlocks(itemText(item, info)));
           return `<div class="spec-item">
             <div class="spec-item-header">
               <div class="spec-item-num">${itemCount}</div>
-              <div class="spec-item-title">${item.name}</div>
+              <div class="spec-item-title">${escHtml(itemName(item))}</div>
             </div>
             <div class="spec-content">${content}</div>
           </div>`;
         }).join('')}
       </div>`;
     });
-
+    const meta = (lb, v) => v ? `<div class="doc-meta-item"><div class="doc-meta-label">${lb}</div><div class="doc-meta-value">${escHtml(v)}</div></div>` : '';
     const html = `
       <div class="preview-doc">
         <div class="doc-cover">
-          <div class="doc-cover-label">기계설비공사 시방서</div>
-          <div class="doc-cover-title">${projName}</div>
-          <div class="doc-cover-proj">HVAC · 기계설비 공사 시방서</div>
+          <div class="doc-cover-label">${t.coverLabel}</div>
+          <div class="doc-cover-title">${escHtml(info.projName)}</div>
+          <div class="doc-cover-proj">${t.coverSub}</div>
           <div class="doc-cover-meta">
-            <div class="doc-meta-item"><div class="doc-meta-label">발주자</div><div class="doc-meta-value">${client}</div></div>
-            <div class="doc-meta-item"><div class="doc-meta-label">위치</div><div class="doc-meta-value">${location}</div></div>
-            <div class="doc-meta-item"><div class="doc-meta-label">수록 항목</div><div class="doc-meta-value">${selectedIds.size}개</div></div>
+            ${meta(t.client, info.client)}
+            ${meta(t.loc, info.location)}
+            ${meta(t.author, info.author)}
+            ${meta(t.date, info.date)}
+            ${meta(t.count, String(selectedIds.size))}
           </div>
         </div>
         <div class="doc-toc">
-          <h3>수록 시방서 목록</h3>
+          <h3>${t.tocTitle}</h3>
           <div class="toc-items">${tocChips}</div>
         </div>
         <div class="doc-body">${bodyHTML}</div>
       </div>`;
-
     document.getElementById('emptyState').style.display = 'none';
     document.getElementById('previewContent').innerHTML = html;
     document.getElementById('previewContent').style.display = 'block';
@@ -3032,144 +3555,147 @@ function generatePreview() {
     previewGenerated = true;
     document.getElementById('loadingOverlay').classList.remove('show');
     showToast('✅ 시방서 생성 완료!');
-  }, 600);
+  }, 300);
 }
 
 // ============================================================
-// Word 다운로드 (순수 XML 방식 - 외부 라이브러리 불필요)
+// Word 다운로드 (A4, 제목 스타일, 쪽번호, 실제 표)
 // ============================================================
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function wPara(text, opts={}) {
+  const ppr = [];
+  if(opts.style) ppr.push(`<w:pStyle w:val="${opts.style}"/>`);
+  if(opts.keepNext) ppr.push('<w:keepNext/>');
+  if(opts.pageBreakBefore) ppr.push('<w:pageBreakBefore/>');
+  if(opts.borderBottom) ppr.push('<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="3a7bd5"/></w:pBdr>');
+  if(opts.spaceBefore !== undefined || opts.spaceAfter !== undefined)
+    ppr.push(`<w:spacing${opts.spaceBefore !== undefined ? ` w:before="${opts.spaceBefore}"` : ''}${opts.spaceAfter !== undefined ? ` w:after="${opts.spaceAfter}"` : ''}/>`);
+  if(opts.indent) ppr.push(`<w:ind w:left="${opts.indent}"/>`);
+  if(opts.align) ppr.push(`<w:jc w:val="${opts.align}"/>`);
+  const rpr = [];
+  if(opts.bold) rpr.push('<w:b/>');
+  if(opts.color) rpr.push(`<w:color w:val="${opts.color}"/>`);
+  if(opts.sz) rpr.push(`<w:sz w:val="${opts.sz*2}"/><w:szCs w:val="${opts.sz*2}"/>`);
+  return `<w:p><w:pPr>${ppr.join('')}</w:pPr><w:r><w:rPr>${rpr.join('')}</w:rPr><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`;
+}
+function wTable(rows) {
+  const n = rows[0].length;
+  const cell = (c, head) => `<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/>${head ? '<w:shd w:val="clear" w:color="auto" w:fill="EEF3FB"/>' : ''}</w:tcPr><w:p><w:pPr><w:spacing w:before="20" w:after="20"/></w:pPr><w:r><w:rPr>${head ? '<w:b/>' : ''}<w:sz w:val="17"/><w:szCs w:val="17"/></w:rPr><w:t xml:space="preserve">${esc(c)}</w:t></w:r></w:p></w:tc>`;
+  const b = 'w:val="single" w:sz="4" w:space="0" w:color="9AA8BF"';
+  return `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblInd w:w="200" w:type="dxa"/><w:tblBorders><w:top ${b}/><w:left ${b}/><w:bottom ${b}/><w:right ${b}/><w:insideH ${b}/><w:insideV ${b}/></w:tblBorders><w:tblLayout w:type="autofit"/></w:tblPr><w:tblGrid>${'<w:gridCol/>'.repeat(n)}</w:tblGrid>` +
+    rows.map((r, i) => `<w:tr>${r.map(c => cell(c, i === 0)).join('')}</w:tr>`).join('') + '</w:tbl>' + wPara('', {spaceAfter: 60});
+}
 async function downloadWord() {
   if(!previewGenerated || selectedIds.size === 0) { showToast('먼저 시방서를 생성해주세요.'); return; }
   document.getElementById('loadingOverlay').classList.add('show');
   document.querySelector('.loading-box .loading-text').textContent = 'Word 파일 생성 중...';
-
-  const projName = document.getElementById('projName').value     || '○○ 프로젝트';
-  const location = document.getElementById('projLocation').value || '○○ 소재지';
-  const client   = document.getElementById('projClient').value   || '○○ 발주자';
-
+  const info = projectInfo();
+  const t = T();
+  const en = docLang() === 'en';
   try {
-    // XML 이스케이프
-    function esc(s) {
-      return String(s)
-        .replace(/&/g,'&amp;')
-        .replace(/</g,'&lt;')
-        .replace(/>/g,'&gt;')
-        .replace(/"/g,'&quot;');
-    }
-
-    // 단락 생성 헬퍼
-    function para(text, opts={}) {
-      const sz    = opts.sz    || 20;
-      const bold  = opts.bold  ? '<w:b/>' : '';
-      const color = opts.color ? `<w:color w:val="${opts.color}"/>` : '';
-      const align = opts.align ? `<w:jc w:val="${opts.align}"/>` : '';
-      const spaceAfter  = opts.spaceAfter  !== undefined ? `<w:spacing w:after="${opts.spaceAfter}"/>` : '';
-      const spaceBefore = opts.spaceBefore !== undefined ? `<w:spacing w:before="${opts.spaceBefore}"/>` : '';
-      const indentLeft  = opts.indent ? `<w:ind w:left="${opts.indent}"/>` : '';
-      const border = opts.borderBottom
-        ? `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="3a7bd5"/></w:pBdr>` : '';
-      const spacing = (opts.spaceAfter !== undefined || opts.spaceBefore !== undefined)
-        ? `<w:spacing ${opts.spaceBefore !== undefined ? `w:before="${opts.spaceBefore}"` : ''} ${opts.spaceAfter !== undefined ? `w:after="${opts.spaceAfter}"` : ''}/>`
-        : '';
-
-      return `<w:p>
-        <w:pPr>${align}${border}${spacing}${indentLeft}</w:pPr>
-        <w:r><w:rPr>${bold}<w:sz w:val="${sz*2}"/><w:szCs w:val="${sz*2}"/>${color}<w:rFonts w:ascii="Malgun Gothic" w:hAnsi="Malgun Gothic" w:cs="Malgun Gothic"/></w:rPr>
-        <w:t xml:space="preserve">${esc(text)}</w:t></w:r>
-      </w:p>`;
-    }
-
-    function pageBreak() {
-      return `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`;
-    }
-
     let bodyXml = '';
-
     // 표지
-    bodyXml += para('', {spaceAfter: 800});
-    bodyXml += para('기계설비공사 시방서', {sz:26, bold:true, color:'1a2b4a', align:'center', spaceAfter:200});
-    bodyXml += para(projName, {sz:20, color:'2c4a7c', align:'center', spaceAfter:300});
-    bodyXml += para(`발주자 : ${client}`, {sz:12, color:'666666', align:'center', spaceAfter:100});
-    bodyXml += para(`위  치 : ${location}`, {sz:12, color:'666666', align:'center', spaceAfter:800});
-    bodyXml += pageBreak();
-
+    bodyXml += wPara('', {spaceAfter: 2400});
+    bodyXml += wPara(t.coverLabel, {sz:26, bold:true, color:'1a2b4a', align:'center', spaceAfter:200});
+    bodyXml += wPara(info.projName, {sz:18, color:'2c4a7c', align:'center', spaceAfter:600});
+    bodyXml += wPara(`${t.client} : ${info.client}`, {sz:12, color:'555555', align:'center', spaceAfter:100});
+    bodyXml += wPara(`${t.loc} : ${info.location}`, {sz:12, color:'555555', align:'center', spaceAfter:100});
+    if(info.author) bodyXml += wPara(`${t.author} : ${info.author}`, {sz:12, color:'555555', align:'center', spaceAfter:100});
+    if(info.date) bodyXml += wPara(`${t.date} : ${info.date}`, {sz:12, color:'555555', align:'center', spaceAfter:100});
     // 목차
-    bodyXml += para('시방서 목록', {sz:16, bold:true, color:'1a2b4a', spaceAfter:300});
+    bodyXml += wPara(t.wordToc, {style:'TOCHeading', pageBreakBefore:true});
     let no = 1;
     HVAC_SPECS.categories.forEach(cat => {
       const sel = cat.items.filter(i => selectedIds.has(i.id));
       if(!sel.length) return;
-      bodyXml += para(`【 ${cat.name} 】`, {sz:11, bold:true, color:'2c4a7c', spaceBefore:200, spaceAfter:80});
-      sel.forEach(item => {
-        bodyXml += para(`  ${no++}. ${item.name}`, {sz:11, spaceAfter:60});
-      });
+      bodyXml += wPara(`【 ${catName(cat)} 】`, {sz:11, bold:true, color:'2c4a7c', spaceBefore:200, spaceAfter:80});
+      sel.forEach(item => { bodyXml += wPara(`${no++}. ${itemName(item)}`, {sz:11, indent:240, spaceAfter:60}); });
     });
-    bodyXml += pageBreak();
-
-    // 본문
+    // 본문: 항목 = 제목 1, 「1. 일반사항」 = 제목 2
+    no = 1;
     HVAC_SPECS.categories.forEach(cat => {
-      const sel = cat.items.filter(i => selectedIds.has(i.id));
-      if(!sel.length) return;
-      sel.forEach(item => {
-        bodyXml += para(item.name, {sz:15, bold:true, color:'1a2b4a', spaceBefore:400, spaceAfter:200, borderBottom:true});
-        const replaced = applyTemplate(item.content, projName, location, client);
-        replaced.split('\n').forEach(line => {
-          const isSectionHead = /^\d+\./.test(line.trim());
-          const indent = line.startsWith('   ') || line.startsWith('\t') ? 360 : 0;
-          bodyXml += para(line, {
-            sz: isSectionHead ? 11 : 10,
-            bold: isSectionHead,
-            color: isSectionHead ? '1a2b4a' : '333333',
-            spaceAfter: isSectionHead ? 60 : 30,
-            indent: indent
-          });
+      cat.items.filter(i => selectedIds.has(i.id)).forEach(item => {
+        bodyXml += wPara(`${no++}. ${itemName(item)}`, {style:'Heading1', pageBreakBefore:true});
+        toBlocks(itemText(item, info)).forEach(b => {
+          if(b.type === 'table') { bodyXml += wTable(b.rows); return; }
+          const line = b.text;
+          const tr = line.trim();
+          if(!tr) { bodyXml += wPara('', {spaceAfter:0}); return; }
+          if(/^\d+\.\s/.test(tr)) { bodyXml += wPara(tr, {style:'Heading2'}); return; }
+          if(/^\d+\.\d+\s/.test(tr)) { bodyXml += wPara(tr, {bold:true, keepNext:true, spaceBefore:80, spaceAfter:40}); return; }
+          if(/^<.*>$/.test(tr)) { bodyXml += wPara(tr, {bold:true, keepNext:true, spaceBefore:80, spaceAfter:40}); return; }
+          const lead = line.match(/^\s*/)[0].length;
+          bodyXml += wPara(tr, {indent: lead ? 360 : 0, spaceAfter:30});
         });
-        bodyXml += pageBreak();
       });
     });
 
-    // docx XML 구조
+    const latin = en ? 'Arial' : 'Malgun Gothic';
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:docDefaults>
+    <w:rPrDefault><w:rPr><w:rFonts w:ascii="${latin}" w:hAnsi="${latin}" w:eastAsia="Malgun Gothic" w:cs="${latin}"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:color w:val="333333"/><w:lang w:val="${en ? 'en-US' : 'ko-KR'}" w:eastAsia="ko-KR"/></w:rPr></w:rPrDefault>
+    <w:pPrDefault><w:pPr><w:spacing w:after="30" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault>
+  </w:docDefaults>
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>
+  <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/>
+    <w:pPr><w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="3A7BD5"/></w:pBdr><w:spacing w:before="200" w:after="200"/><w:outlineLvl w:val="0"/></w:pPr>
+    <w:rPr><w:b/><w:color w:val="1A2B4A"/><w:sz w:val="30"/><w:szCs w:val="30"/></w:rPr></w:style>
+  <w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/>
+    <w:pPr><w:keepNext/><w:spacing w:before="160" w:after="60"/><w:outlineLvl w:val="1"/></w:pPr>
+    <w:rPr><w:b/><w:color w:val="1A2B4A"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:style>
+  <w:style w:type="paragraph" w:styleId="TOCHeading"><w:name w:val="TOC Heading"/><w:basedOn w:val="Normal"/><w:qFormat/>
+    <w:pPr><w:spacing w:after="300"/></w:pPr><w:rPr><w:b/><w:color w:val="1A2B4A"/><w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr></w:style>
+  <w:style w:type="paragraph" w:styleId="Footer"><w:name w:val="footer"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/></w:pPr><w:rPr><w:sz w:val="16"/><w:color w:val="888888"/></w:rPr></w:style>
+</w:styles>`;
+    const footerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr>
+<w:r><w:t xml:space="preserve">${esc(info.projName)}  —  </w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`;
     const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <w:body>
     ${bodyXml}
     <w:sectPr>
-      <w:pgSz w:w="12240" w:h="15840"/>
-      <w:pgMar w:top="1440" w:right="1080" w:bottom="1440" w:left="1260"/>
+      <w:footerReference w:type="default" r:id="rId2"/>
+      <w:pgSz w:w="11906" w:h="16838"/>
+      <w:pgMar w:top="1418" w:right="1134" w:bottom="1418" w:left="1418" w:header="851" w:footer="567" w:gutter="0"/>
+      <w:titlePg/>
     </w:sectPr>
   </w:body>
 </w:document>`;
-
     const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>`;
-
     const wordRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
 </Relationships>`;
-
     const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+  <Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>
 </Types>`;
-
-    // JSZip으로 패키징
     const zip = new JSZip();
     zip.file('[Content_Types].xml', contentTypesXml);
     zip.file('_rels/.rels', relsXml);
     zip.file('word/document.xml', documentXml);
+    zip.file('word/styles.xml', stylesXml);
+    zip.file('word/footer1.xml', footerXml);
     zip.file('word/_rels/document.xml.rels', wordRelsXml);
-
-    const blob = await zip.generateAsync({type:'blob', mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+    const blob = await zip.generateAsync({type:'blob', compression:'DEFLATE', mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `HVAC_시방서_${projName}.docx`;
+    a.download = `HVAC_${t.file}_${info.projName.replace(/[\\/:*?"<>|]/g, '_')}${en ? '_EN' : ''}.docx`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     document.getElementById('loadingOverlay').classList.remove('show');
     document.querySelector('.loading-box .loading-text').textContent = '시방서 생성 중...';
     showToast('📄 Word 파일 다운로드 완료!');
@@ -3180,7 +3706,6 @@ async function downloadWord() {
     showToast('⚠️ Word 생성 중 오류가 발생했습니다.');
   }
 }
-
 // ============================================================
 // 탭 전환
 // ============================================================
