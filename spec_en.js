@@ -872,6 +872,10 @@ These specifications apply to the installation of ventilation fans mounted in wa
 (3) An insect screen shall be installed.
 (4) Casing: Corrosion-resistant material or rust-proof treatment.
 
+2.3 Exhaust fans for special rooms
+(1) Exhaust fans for rooms where explosive gases may be generated, such as battery rooms, shall be of explosion-proof type. The explosion-proof specification is subject to confirmation by the electrical discipline.
+(2) Exhaust fans for rooms with a gaseous fire suppression system, such as electric rooms, shall be interlocked with the fire suppression system. The interlock method is subject to confirmation by the electrical discipline.
+
 3. Installation
 3.1 Installation
 (1) Wall penetrations shall be waterproofed (urethane caulking).
@@ -2017,3 +2021,46 @@ These specifications apply to testing, adjusting and balancing (TAB) of complete
 (2) Record final damper and valve positions.
 (3) Submit the commissioning report to the Owner's representative.
 (4) After TAB, the Contractor shall submit the final report to the Owner before completion.` };
+
+SPEC_EN.items.louver = { name: 'Louvers and Dampers (MD, MVD, VD)', content: `Louver and Damper (MD, MVD, VD) Installation
+
+1. General
+1.1 Scope
+These specifications apply to the installation of outdoor air and exhaust air louvers (O.A / E.A LOUVER) on exterior walls and of the motorized dampers (MD), motorized volume dampers (MVD) and volume dampers (VD) installed on their indoor side.
+
+1.2 Related standards
+(1) KDS 31 25 30 : 4.4 Outdoor air intake louvers and exhaust louvers
+(2) Damper requirements of the Ductwork specification herein
+
+2. Materials
+2.1 Louvers
+(1) Material: Corrosion-resistant material such as aluminium or stainless steel; in coastal or salt-laden areas, the material indicated on the drawings.
+(2) Type: Blade construction preventing rain ingress.
+(3) Size: As shown on the drawings, and not less than the face velocity and area criteria of KDS 31 25 30 4.4. Where the free area ratio of the louver is 45% or less, the louver size shall be determined separately taking the free area ratio into account.
+
+2.2 Dampers
+(1) MD (motorized damper): Opened and closed by an electric actuator, operated by automatic control or fire suppression system signals.
+(2) MVD (motorized volume damper): Electric actuator capable of opening, closing and position adjustment.
+(3) VD (volume damper): As specified for volume control dampers (VD) in the Ductwork specification herein.
+(4) Damper casing, blade, shaft and bearing materials and the position indicator shall be not less than those of the Ductwork specification herein.
+(5) Actuator power supply and signal type shall be coordinated with the electrical and automatic control disciplines.
+
+2.3 Insect screens
+(1) An insect screen shall be installed on the indoor side of the volume damper (VD) of each supply air (outdoor air intake) louver.
+(2) Insect screens shall be of corrosion-resistant material and installed so that they can be inspected and cleaned.
+
+3. Installation
+3.1 Louvers
+(1) The joint between the wall opening and the louver frame shall be sealed watertight and finished integrally with the exterior wall.
+(2) Outdoor air intake louvers and exhaust louvers shall be spaced as far apart as possible to prevent re-entry of exhaust air.
+(3) Louvers shall be fixed securely to the exterior wall with anchors or screws.
+
+3.2 Dampers
+(1) Louvers and dampers shall be connected airtight by duct or plenum.
+(2) Actuators and position indicators shall be located where they can be inspected; where installed above ceilings, access doors shall be provided.
+(3) MDs on supply air louvers and exhaust openings of rooms with a gaseous fire suppression system shall be interlocked with the fire suppression system so as to close on the agent discharge signal. The interlock method is subject to confirmation by the electrical and fire protection disciplines.
+
+4. Tests and inspections
+(1) Damper opening/closing operation and position indication shall be checked.
+(2) MD and MVD operation by automatic control signals shall be checked, and closure of MDs interlocked with the fire suppression system shall be verified by a simulated discharge signal.
+(3) Installation of insect screens and watertightness at wall penetrations shall be checked.` };
